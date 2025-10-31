@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>BULLA VIDEO DOWNLOADER</title>
+  <style>
+    /* ---- Basic reset ---- */
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; }
+    html,body { height: 100%; background: #081028; color: #e6f0ff; }
+
+    /* ---- Rain background container ---- */
+    .rain-wrap {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      z-index: 0;
+      background: linear-gradient(180deg, #07102a 0%, #081028 40%, #05111f 100%);
+    }
+
+    /* Create many raindrops via pseudo elements + generated elements */
+    .raindrop {
+      position: absolute;
+      top: -10vh;
+      width: 2px;
+      height: 18vh;
+      background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+      opacity: 0.9;
+      transform: skewX(-12deg);
+      border-radius: 2px;
+      animation-name: fall;
+      animation-timing-function: linear;
+      animation-iteration-count: infinite;
+    }
+
+    @keyframes fall {
+      0% { transform: translateY(-20vh) skewX(-12deg); opacity: 0; }
+      10% { opacity: 1; }
+      100% { transform: translateY(120vh) skewX(-12deg); opacity: 0.1; }
+    }
+
+    /* ---- Main UI card ---- */
+    .app {
+      position: relative;
+      z-index: 2;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 36px 18px;
+    }
+    .card {
+      width: 100%;
+      max-width: 760px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02));
+      border-radius: 18px;
+      padding: 28px;
+      box-shadow: 0 10px 30px rgba(2,6,23,0.6);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(255,255,255,0.04);
+    }
+
+    header h1 {
+      font-size: 22px;
+      letter-spacing: 1.6px;
+      margin-bottom: 10px;
+      color: #fff;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    .logo-badge {
+      background: linear-gradient(90deg,#ff6b6b,#ffb86b);
+      color: #081028;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+    }
+    p.lead { color: rgba(230,240,255,0.85); margin-bottom: 18px; }
+
+    .input-row { display:flex; gap:10px; align-items:center; margin-bottom:14px; }
+    input[type="url"]{
+      flex:1;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.06);
+      background: rgba(255,255,255,0.02);
+      color: #eaf4ff;
+      font-size: 15px;
+      outline: none;
+    }
+    button#goBtn {
+      padding: 12px 16px;
+      border-radius: 10px;
+      border: none;
+      background: linear-gradient(180deg,#5ee7df,#b49bff);
+      color: #081028;
+      font-weight: 700;
+      cursor: pointer;
+      min-width: 130px;
+      box-shadow: 0 6px 18px rgba(84, 74, 255, 0.18);
+    }
+    button#goBtn:active { transform: translateY(1px); }
+
+    .status {
+      margin-top: 10px;
+      min-height: 22px;
+      color: #cfeffd;
+      font-size: 14px;
+      display:flex;
+      gap:10px;
+      align-items:center;
+    }
+
+    /* spinner */
+    .spinner {
+      width: 16px; height:16px; border-radius:50%;
+      border: 2px solid rgba(255,255,255,0.12);
+      border-top-color: rgba(255,255,255,0.7);
+      animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* instructions and footer */
+    .manual {
+      margin-top:18px;
+      padding:12px;
+      background: rgba(0,0,0,0.18);
+      border-radius:10px;
+      border: 1px solid rgba(255,255,255,0.02);
+      color: #dceeff;
+      font-size: 14px;
+      line-height:1.55;
+    }
+    footer {
+      margin-top:14px;
+      text-align:center;
+      color: rgba(220,238,255,0.7);
+      font-size:13px;
+      padding-top:10px;
+    }
+    .note {
+      margin-top:8px;
+      color: rgba(255,255,255,0.65);
+      font-size:12px;
+    }
+
+    /* small responsive tweaks */
+    @media (max-width:520px) {
+      header h1 { font-size:18px; }
+      button#goBtn { min-width: 100px; padding: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="rain-wrap" id="rainWrap" aria-hidden="true"></div>
+
+  <main class="app">
+    <div class="card" role="region" aria-labelledby="appTitle">
+      <header>
+        <h1 id="appTitle">
+          <span class="logo-badge">BULLA</span>
+          BULLA VIDEO DOWNLOADER
+        </h1>
+        <p class="lead">এখানে ভিডিও লিংক পেস্ট করো (Facebook / Instagram / YouTube)। তারপর Download চাপ দিলে ডিভাইসে ডাউনলোড শুরু হবে।</p>
+      </header>
+
+      <div class="input-row">
+        <input id="urlInput" type="url" placeholder="Paste link here — facebook / instagram / youtube / tiktok ..." />
+        <button id="goBtn">Download</button>
+      </div>
+
+      <div class="status" id="status">
+        <!-- status messages appear here -->
+      </div>
+
+      <div class="manual">
+        <strong>Manual / কীভাবে করবেন:</strong>
+        <ol style="margin-left:14px; margin-top:8px;">
+          <li>Facebook/Instagram/TikTok/Youtube থেকে ভিডিও লিংক কপি করুন।</li>
+          <li>উপরের বক্সে লিংক পেস্ট করুন।</li>
+          <li>"Download" বোতামে ক্লিক করলে "Download Starting" দেখাবে, তারপর ডাউনলোড হবে।</li>
+          <li>ডাউনলোড শেষে "Download success" দেখাবে।</li>
+        </ol>
+        <p class="note">যদি কোনো সাইট বা API তে CORS ব্লক থাকে, তাহলে ব্রাউজার সরাসরি ডাউনলোড বাধা দিতে পারে — সেই ক্ষেত্রে ব্রাউজারে প্রদর্শিত error দেখুন।</p>
+      </div>
+
+      <footer>
+        Made by BURHAN
+      </footer>
+    </div>
+  </main>
+
+  <script>
+  /************************************************************************
+   * BULLA Video Downloader — single-file script
+   * লক্ষণীয়: এখানে ৩টা API যোগ করা আছে। স্ক্রিপ্ট ইনপুট লিংকের উপর নির্ভর করে
+   * সঠিক API URL তৈরী করে fetch করে, response থেকে blob করে ডাউনলোড ট্রিগার করে।
+   *
+   * Provided sample APIs (we'll derive base parts from them so we can plug user URL)
+   ************************************************************************/
+
+  // --- API samples (as given by user) ---
+  const sampleInstagramApi = "https://youtube.stormxdark.tech/api/video/download?url=https://youtu.be/wCTmWy43HgM?si=1__RJxEJv34-i4Ci&quality=720";
+  const sampleYtApi        = "https://youtube.stormxdark.tech/api/video/download?url=https://www.instagram.com/reel/DPsYu0XkqT_/";
+  const sampleFacebookApi  = "https://youtube.stormxdark.tech/api/video/download?url=https://www.facebook.com/share/v/19trEdFc8w/&quality=720";
+
+  // Helper: get base portion i.e. part before "?url="
+  function baseFromSample(sample) {
+    const idx = sample.indexOf("?url=");
+    if (idx === -1) return sample; // fallback
+    return sample.slice(0, idx + 5); // includes '?url='
+  }
+
+  const instagramApiBase = baseFromSample(sampleInstagramApi);
+  const ytApiBase        = baseFromSample(sampleYtApi);
+  const facebookApiBase  = baseFromSample(sampleFacebookApi);
+
+  // UI refs
+  const input = document.getElementById('urlInput');
+  const btn = document.getElementById('goBtn');
+  const status = document.getElementById('status');
+
+  // Status helpers
+  function setStatus(text, kind='info', showSpinner=false) {
+    status.innerHTML = '';
+    if (showSpinner) {
+      const s = document.createElement('div'); s.className = 'spinner';
+      status.appendChild(s);
+    }
+    const span = document.createElement('div');
+    span.textContent = text;
+    span.style.marginLeft = '8px';
+    status.appendChild(span);
+    // color by kind
+    if (kind === 'error') status.style.color = '#ffd6d6';
+    else if (kind === 'success') status.style.color = '#d6ffd9';
+    else status.style.color = '#cfeffd';
+  }
+
+  // Determine which API to use based on provided URL
+  function chooseApiFor(url) {
+    const u = url.toLowerCase();
+    if (u.includes('instagram.com') || u.includes('/reel/') || u.includes('/p/')) {
+      return instagramApiBase + encodeURIComponent(url);
+    }
+    if (u.includes('facebook.com') || u.includes('fb.watch') || u.includes('fb.com')) {
+      return facebookApiBase + encodeURIComponent(url);
+    }
+    // treat youtubelike & tiktok fallback as ytApi (user provided only 3 apis)
+    if (u.includes('youtube.com') || u.includes('youtu.be') || u.includes('tiktok.com')) {
+      return ytApiBase + encodeURIComponent(url);
+    }
+    // default fallback: try ytApiBase
+    return ytApiBase + encodeURIComponent(url);
+  }
+
+  // Try to extract filename from response headers or fallback to timestamped name
+  function filenameFromResponse(response, fallback='video') {
+    // Try content-disposition
+    const cd = response.headers.get('content-disposition');
+    if (cd) {
+      const match = /filename\*?=(?:UTF-8'')?["']?([^;"']+)/i.exec(cd);
+      if (match) return decodeURIComponent(match[1]);
+    }
+    // Try from content-type
+    const ct = response.headers.get('content-type') || '';
+    let ext = 'mp4';
+    if (ct.includes('mp4')) ext = 'mp4';
+    else if (ct.includes('mpeg')) ext = 'mp3';
+    else if (ct.includes('webm')) ext = 'webm';
+    // fallback
+    const ts = Date.now();
+    return `${fallback}-${ts}.${ext}`;
+  }
+
+  // Main download routine: fetch API endpoint, turn into blob, trigger download
+  async function downloadFromApi(apiUrl) {
+    try {
+      setStatus('Download Starting...', 'info', true);
+      // Use fetch; some APIs may redirect or require different headers
+      const resp = await fetch(apiUrl, { method: 'GET' });
+      if (!resp.ok) {
+        setStatus(`API error: ${resp.status} ${resp.statusText}`, 'error');
+        return;
+      }
+
+      // If API returns JSON pointing to actual file, handle that
+      let contentType = resp.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        // parse JSON and try to find direct download url
+        const json = await resp.json();
+        // try common fields
+        const possible = json.url || json.download || json.link || json.data && json.data.url;
+        if (possible) {
+          // fetch video from that URL
+          setStatus('Found video link; fetching video...', 'info', true);
+          const finalResp = await fetch(possible);
+          if (!finalResp.ok) {
+            setStatus(`Failed to fetch video: ${finalResp.status}`, 'error');
+            return;
+          }
+          const blob = await finalResp.blob();
+          const fname = filenameFromResponse(finalResp, 'video');
+          triggerDownload(blob, fname);
+          setStatus('Download success ✅', 'success', false);
+          return;
+        } else {
+          setStatus('API returned JSON but no video link found.', 'error');
+          return;
+        }
+      } else {
+        // assume binary blob video directly
+        const blob = await resp.blob();
+        const fname = filenameFromResponse(resp, 'video');
+        triggerDownload(blob, fname);
+        setStatus('Download success ✅', 'success', false);
+      }
+    } catch (err) {
+      // Common cause: CORS blocked, network failure, or fetch aborted
+      console.error(err);
+      if (err instanceof TypeError && err.message.includes('Failed to fetch')) {
+        setStatus('Network/CORS error: browser blocked the request (CORS) or network failed.', 'error');
+      } else {
+        setStatus('Unexpected error: ' + (err.message || err), 'error');
+      }
+    }
+  }
+
+  // Create anchor and click to download blob
+  function triggerDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename || 'video.mp4';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    // free memory after short delay
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+
+  // Button click handler
+  btn.addEventListener('click', async () => {
+    const url = input.value.trim();
+    if (!url) {
+      setStatus('দয়া করে একটি লিংক পেস্ট করুন।', 'error');
+      return;
+    }
+    // choose API
+    const apiUrl = chooseApiFor(url);
+    // Give user hint which API chosen (nice UX)
+    if (apiUrl.startsWith(instagramApiBase)) setStatus('Using Instagram downloader API...', 'info', true);
+    else if (apiUrl.startsWith(facebookApiBase)) setStatus('Using Facebook downloader API...', 'info', true);
+    else setStatus('Using YouTube/TikTok downloader API...', 'info', true);
+
+    // small delay so user sees the "Using..." text before heavy fetch
+    setTimeout(() => downloadFromApi(apiUrl), 300);
+  });
+
+  // also handle Enter key in input
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') btn.click();
+  });
+
+  /********** Rain generation script **********/
+  const RAIN_COUNT = 80; // adjust for effect intensity (more = heavier)
+  const rainWrap = document.getElementById('rainWrap');
+  const ww = window.innerWidth;
+  const wh = window.innerHeight;
+  function makeRaindrops() {
+    // remove existing
+    rainWrap.innerHTML = '';
+    for (let i=0;i<RAIN_COUNT;i++) {
+      const d = document.createElement('div');
+      d.className = 'raindrop';
+      // random horizontal position
+      const left = Math.random() * 100;
+      d.style.left = left + 'vw';
+      // random animation duration and delay
+      const dur = 1.8 + Math.random()*1.5; // seconds
+      const delay = Math.random()*-12;
+      d.style.animationDuration = dur + 's';
+      d.style.animationDelay = delay + 's';
+      // random height for variety
+      const height = 10 + Math.random()*30;
+      d.style.height = height + 'vh';
+      rainWrap.appendChild(d);
+    }
+  }
+  makeRaindrops();
+
+  // Recreate on resize for good distribution
+  window.addEventListener('resize', () => {
+    makeRaindrops();
+  });
+
+  // initial status
+  setStatus('Ready — লিংক পেস্ট করে "Download" চাপুন।', 'info', false);
+  </script>
+</body>
+</html>
